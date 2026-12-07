@@ -1,0 +1,50 @@
+name: Build UltimateSMPCore
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build PaperMC Plugin (Java 21)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Locate pom.xml and Build with Maven
+        run: |
+          POM_FILE=$(find . -maxdepth 3 -name "pom.xml" | head -n 1)
+          if [ -z "$POM_FILE" ]; then
+            echo "ERROR: pom.xml not found in repository!"
+            exit 1
+          fi
+          POM_DIR=$(dirname "$POM_FILE")
+          echo "Building Maven project in: $POM_DIR"
+          cd "$POM_DIR"
+          mvn -B clean package
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p dist
+          cp "$POM_DIR"/target/UltimateSMPCore-*.jar dist/
+          cd dist
+          zip -r UltimateSMPCore-Plugin.zip UltimateSMPCore-*.jar
+
+      - name: Upload Compiled JAR & ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltimateSMPCore-Release
+          path: |
+            dist/UltimateSMPCore-*.jar
+            dist/UltimateSMPCore-Plugin.zip
+          retention-days: 30
